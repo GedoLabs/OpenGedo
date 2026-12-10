@@ -1,5 +1,9 @@
 # Contributing to GEDO
 
+> **We are not accepting pull requests right now.** Maintenance of this repository
+> is paused (see the [README](README.md)). Contributions will reopen with the
+> Gedo Memory release, once a Contributor License Agreement check is in place.
+
 Thanks for your interest! GEDO's open-source core lives here and is developed in
 an **open-core** model: the same code also powers the commercial cloud edition at
 gedo.ai. That shapes two ground rules below (CLA and edition guards) — everything
@@ -10,8 +14,8 @@ else is a normal GitHub flow.
 1. **CLA required.** Because this code is dual-licensed (AGPL-3.0 here, a
    commercial license in the cloud edition), we can only merge contributions
    whose authors have signed our Contributor License Agreement granting
-   GEDO PTE. LTD. the right to relicense the contribution. The CLA bot will
-   prompt you on your first pull request.
+   GEDO PTE. LTD. the right to relicense the contribution. A CLA check will be
+   in place before we accept contributions again.
 2. **Respect the edition seam.** Cloud-only behavior (billing, invites,
    telemetry) stays behind `isCloud()` guards (`services/backend-api/src/lib/edition.mjs`,
    `web/lib/edition.ts`). OSS builds must keep working with zero external paid

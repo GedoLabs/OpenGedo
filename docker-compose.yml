@@ -18,6 +18,9 @@ services:
     environment:
       GEDO_EDITION: oss
       PORT: 8787
+      # 数据目录必须指向下方 gedo_data 卷的挂载点；不设时后端写到 WORKDIR 下的
+      # /services/backend-api/data（容器层），重建容器即丢数据。
+      GEDO_DATA_DIR: /app/data
       ENABLE_LLM: ${ENABLE_LLM:-true}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       CORS_ORIGIN: ${PUBLIC_BASE_URL:-http://localhost:3000}

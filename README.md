@@ -1,5 +1,16 @@
 # GEDO — Open-Source Personal Growth OS
 
+> **Status (December 2026): maintenance paused.** This repository is a snapshot of
+> GEDO's open-source core from July 2026. It is not kept in sync with gedo.ai and
+> does not receive updates or security fixes, so please don't run it in production.
+> Our next open-source release is **Gedo Memory**, the memory engine behind gedo.ai,
+> which will ship as its own repository. When it does, this repository will be
+> archived and will point to it. Pull requests are closed until then.
+>
+> **状态（2026-12）：暂停维护。** 本仓库是 2026 年 7 月的开源核心快照，没有与 gedo.ai
+> 同步，也不再收到更新和安全修复，请不要用于生产环境。下一个开源版本是 gedo.ai 背后的
+> 记忆引擎 **Gedo Memory**，会以单独的仓库发布；届时本仓库归档并指向新仓库。在那之前不接受 PR。
+
 [English] | 中文见下方
 
 **GEDO** is a self-hostable personal growth system: an AI companion with a real,

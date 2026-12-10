@@ -14,7 +14,7 @@
     "ai",
     "planning"
   ],
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "dependencies": {
     "node-cron": "^3.0.3",
     "pg-boss": "^10.1.3",

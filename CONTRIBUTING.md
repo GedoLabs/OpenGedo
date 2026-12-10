@@ -23,19 +23,24 @@ else is a normal GitHub flow.
 
 ## Development setup
 
+From the repository root:
+
 ```bash
-# backend (Node 20+)
-cd services/backend-api && npm ci && cp env.example .env && npm run dev  # :8787
-# web
-cd web && npm ci && npm run dev                                          # :3000
+# backend (Node 20+). It imports services/agent, so install that first.
+(cd services/agent && npm ci)
+(cd services/backend-api && npm ci && cp env.example .env)
+#   edit services/backend-api/.env: GEDO_EDITION=oss, JWT_SECRET, ANTHROPIC_API_KEY
+(cd services/backend-api && npm run dev)                      # :8787
+# web, in another terminal
+(cd web && npm ci && echo "NEXT_PUBLIC_GEDO_EDITION=oss" > .env.local && npm run dev)  # :3000
 ```
 
-Run tests before opening a PR:
+Run the same checks as CI before opening a PR:
 
 ```bash
-cd services/backend-api && npx vitest run      # backend (no LLM key needed)
-cd web && npx tsc --noEmit && npm test         # web types + tests
-NEXT_PUBLIC_GEDO_EDITION=oss npm run build     # OSS build must stay green
+(cd services/backend-api && npx vitest run)   # backend (no LLM key needed)
+(cd web && npx tsc --noEmit && npm test)      # web types + tests
+(cd web && NEXT_PUBLIC_GEDO_EDITION=oss npm run build)   # OSS build must stay green
 ```
 
 ## Pull requests
@@ -46,7 +51,12 @@ NEXT_PUBLIC_GEDO_EDITION=oss npm run build     # OSS build must stay green
   constraints, not restatements).
 - New routes: add the handler in `services/backend-api/src/server.mjs` following
   the existing `if (method && pathname)` pattern, with `requireUser` for
-  authenticated endpoints.
+  authenticated endpoints, then regenerate the route list with
+  `node scripts/gen-api-routes.mjs` and commit `docs/reference/api-routes.md`.
+- Docs: if your change alters a command, an environment variable, a route or a
+  file layout, update the document that describes it in the same PR.
+  [docs/README.md](docs/README.md) lists which document owns what; documents marked
+  historical are not updated.
 
 ## Reporting issues
 

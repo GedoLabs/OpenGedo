@@ -1,7 +1,10 @@
 # GEDO Memory Pack (`.gmp`) — v0.1
 
 > 一个开放、可移植、可签名的"个人记忆"交换格式。
-> Apache License 2.0 · 由 [GEDO.AI](https://github.com/) 发起,欢迎其他厂商接入。
+> Apache License 2.0 · 由 [GEDO.AI](https://github.com/GedoLabs/OpenGedo) 发起,欢迎其他厂商接入。
+>
+> 文档状态:**最新**(本仓库唯一的规范版本)· 最后核实 2026-12-10(main@bd86f2a)。
+> 规范正文未改动;2026-12 仅修正了失效链接和校验命令,并在文末补充「参考实现现状」。
 
 `.gmp`(GEDO Memory Pack)是一种为"个人长期记忆"而设计的容器格式,目标是让你的身份画像、语义画像、行为规则、情景日记可以**离开任何单一厂商**(ChatGPT memory、Claude Project、Gemini Gem、Mem0、Letta、Honcho 等),在不同 AI 助理之间无损迁移。
 
@@ -48,7 +51,8 @@ my-memory.gmp/                 # ZIP 包,解压后为目录
 
 ## 五层记忆模型对应关系
 
-`.gmp` 的层级与文档 [GEDO_AI_深度分析与改进方案.md §3.2](../../../GEDO_AI_深度分析与改进方案.md) 描述的 L1-L5 一致:
+`.gmp` 的层级与 GEDO 参考实现的 L1-L5 分层一致(运行时类型定义见
+[`services/backend-api/src/memory/types.mjs`](../../../services/backend-api/src/memory/types.mjs)):
 
 | .gmp 文件 | 层级 | 用途 |
 |---|---|---|
@@ -115,17 +119,19 @@ L3 工作记忆有意**不进** `.gmp`:它是短期的、易过期的,导出/导
 
 ## 例子
 
-完整的小型样本见 [examples/sample.gmp/](./examples/sample.gmp/),用 `ajv-cli` 校验:
+完整的小型样本见 [examples/sample.gmp/](./examples/sample.gmp/),用自带的 `validate.mjs`
+校验全部五个分层文件(schema 为 JSON Schema 2020-12,`ajv-cli` 默认的 draft-07 无法加载):
 
 ```bash
-npx ajv-cli validate \
-  -s specs/gmp/v0.1/manifest.schema.json \
-  -d specs/gmp/v0.1/examples/sample.gmp/manifest.json
+cd specs/gmp/v0.1
+npm i --no-save ajv@8 ajv-formats@3   # 装在本目录的 node_modules(已被 .gitignore 忽略)
+node validate.mjs                      # 校验内置样本
+node validate.mjs path/to/extracted.gmp/   # 校验任意解压后的 .gmp 目录
 ```
 
 ## 许可
 
-[Apache License 2.0](./LICENSE) — 任何人可自由实现、扩展、商用,需保留版权声明。
+[Apache License 2.0](../LICENSE) — 任何人可自由实现、扩展、商用,需保留版权声明。
 
 ## 反馈
 
@@ -134,3 +140,16 @@ issues/PR 欢迎对以下问题讨论:
 - 是否需要 `relations.jsonl` 来承载 graph relations(L4 sub)?当前草案让实现方在 episodes 中用 `relations[]` 字段表达。
 - 是否需要 `media/` 子目录承载用户附件(图像、音频)?
 - 是否需要 differential `.gmp.diff` 增量包?
+
+## 参考实现现状(非规范,2026-12-10 核实)
+
+GEDO 后端的导入/导出实现(`services/backend-api/src/gmp/`)与本规范的差异:
+
+| 规范条目 | 参考实现 |
+|---|---|
+| 文件结构 | 导出 manifest / identity / semantic / procedural / episodes 及 4 个 adapters;**不生成** `embeddings.bin` |
+| 额外文件 | 导出并导入可选的 `entities.json`(实体图鉴),不认识它的实现可忽略 |
+| 签名(Ed25519) | 导出不签名;导入不验签,也没有「未签名」警告 |
+| 加密 | 固定 `encryption: "none"` |
+| `owner.uid_hash` / `uid_salt` | `uid_hash` 为 user id 的 SHA-256,**未加盐**;`uid_salt` 固定为 32 个 `0` |
+| 导出入口 | `GET /v1/memory/export.gmp`;导入为 `POST /v1/memory/import` |

@@ -1,4 +1,18 @@
-# GEDO.AI 数据库设计
+# [历史] GEDO.AI 数据库设计
+
+> ⚠️ **历史文档 · 不再维护**（归档于 2026-12-10）
+>
+> - 原位置：`services/backend-api/db/README.md`。以下内容按原文保留。
+> - 为什么归档：这是 2026-05 的 PostgreSQL 设计草案，与现状有三处不符：
+>   1. 「后端自动检测并使用 Postgres」不成立——运行时只用 JSON 文件存储
+>      （`src/lib/store.mjs` + `src/memory/store/FileMemoryStore.mjs`），
+>      `src/db/` 下的连接池和 repositories 没有被任何业务代码引用。
+>   2. 向量维度写的是 1536（OpenAI），而 `schema.sql` 和迁移文件实际是
+>      `vector(1024)`（bge-m3）。
+>   3. 连接配置写的是 `DATABASE_URL`，而 `src/db/connection.mjs` 读的是
+>      `POSTGRES_HOST/PORT/DB/USER/PASSWORD`；只有 `db/migrate.mjs` 和
+>      `services/agent` 的 pg-boss / LISTEN-NOTIFY 读 `DATABASE_URL`。
+> - 当前状态说明见 [services/backend-api/db/README.md](../../services/backend-api/db/README.md)。
 
 ## 快速开始
 

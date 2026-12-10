@@ -1,3 +1,6 @@
+# 状态（2026-12-10 核实）：只覆盖 2026 年早期的约 30 个接口，这些接口仍然存在，
+# 但后端实际有 160+ 个路径。完整清单见 docs/reference/api-routes.md
+# （由 node scripts/gen-api-routes.mjs 从 src/server.mjs 生成）。
 openapi: 3.0.3
 info:
   title: GEDO.AI Backend API

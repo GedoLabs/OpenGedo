@@ -1,126 +1,68 @@
-# GEDO.AI Agent
+# GEDO Agent（`services/agent`）
 
-智能代理模块，提供目标规划和记忆召回的 AI 能力。
+> 状态：**最新** · 最后核实 2026-12-10（main@bd86f2a）。
 
-## 核心 Agent
+这个目录**不是独立运行的服务**。它是一个被 backend 直接 import 的代码包：
+定时调度、主动关怀类 agent、任务队列和事件总线都在 backend 进程里运行。
+Docker 镜像构建时也会把它一起拷进 backend 镜像（见 `services/backend-api/Dockerfile`）。
 
-### PlannerAgent - 智能规划代理
+因此本地开发时必须先在这里装依赖（`node-cron`、`pg-boss`、`pg`）：
 
-负责：
-- **目标澄清**：通过多轮对话理解用户真实需求
-- **SMART 拆解**：将模糊目标转化为可衡量的具体目标
-- **任务生成**：基于目标和用户习惯生成行动计划
-- **动态调整**：根据执行反馈调整计划
-
-```javascript
-import { PlannerAgent, OpenAIProvider } from '@gedo/agent';
-
-const llm = new OpenAIProvider(process.env.OPENAI_API_KEY);
-const planner = new PlannerAgent(userToken, llm);
-
-// 澄清目标
-const clarification = await planner.clarifyGoal('我想半年内月薪涨30%');
-
-// 生成 SMART 目标
-const { goal, tasks } = await planner.generateSMARTGoal(prompt, userAnswers);
-
-// 生成调整建议
-const adjustment = await planner.generateAdjustment(task, 'time_insufficient');
-
-// 检查生命之花平衡
-const balance = await planner.checkLifeWheelBalance();
+```bash
+cd services/agent && npm ci
 ```
 
-### RecallAgent - 记忆召回代理
+## backend 实际用到的部分
 
-负责：
-- **场景化唤醒**：在特定场景下主动召回相关记忆
-- **重要日期提醒**：提前唤醒日期相关记忆
-- **模式识别**：识别用户的行为模式并提取为技能/特质
-- **目标关联**：创建目标时自动关联相关经验和能力
+| 模块 | 作用 | backend 中的入口 |
+|---|---|---|
+| `src/scheduler.mjs` | 基于 node-cron 的进程内定时任务注册（`ENABLE_SCHEDULER=false` 可关闭，`SCHEDULER_TZ` 指定时区） | `server.mjs` 注册 daily-plan、task-actions、记忆整合、import-janitor |
+| `src/agents/DailyPlanner.mjs` | 早安计划生成（纯函数） | `src/services/daily-plan.service.mjs` |
+| `src/triggers/cron.mjs` | 用 pg-boss 注册 stuck-detector（09:00）、care-agent（10:00）、reflector-week（周日 20:00）、reflector-month（月末 20:00） | `server.mjs` 启动后动态 import |
+| `src/agents/StuckDetector.mjs`、`CareAgent.mjs`、`Reflector.mjs` | 卡点诊断、情绪/日期关怀、周/月复盘，结果写入主动消息 | 由上面的 pg-boss 任务调用 |
+| `src/queue/pgboss.mjs` | pg-boss 封装 | 同上 |
+| `src/triggers/listenNotify.mjs` | 打卡完成事件总线（PostgreSQL LISTEN/NOTIFY） | `server.mjs` 的 checkin 接口调用 `emitCheckInDone` |
 
-```javascript
-import { RecallAgent, OpenAIProvider } from '@gedo/agent';
+这些 agent 通过参数拿到 backend 的 `store` 实例，**直接读写 backend 的存储**，
+并不经过 HTTP API。
 
-const llm = new OpenAIProvider(process.env.OPENAI_API_KEY);
-const recall = new RecallAgent(userToken, llm);
+### 有没有 `DATABASE_URL` 的区别
 
-// 创建目标时召回相关记忆
-const related = await recall.recallForGoalCreation('转型产品经理', 'career');
+| | 设置了 `DATABASE_URL` | 未设置（默认，含 Docker 自托管） |
+|---|---|---|
+| pg-boss 任务 | 真实 pg-boss，按 cron 表达式执行 | 内存队列：**忽略 cron 表达式**，进程启动后每 24 小时触发一次 |
+| 事件总线 | PostgreSQL LISTEN/NOTIFY | 进程内 EventEmitter |
 
-// 获取即将到来的重要日期
-const upcoming = await recall.recallUpcomingDates(7);
+`ENABLE_PGBOSS_DAILY_PLAN=true` 时 daily-plan 改由 pg-boss 调度；默认由 node-cron 负责。
 
-// 检测行为模式
-const patterns = await recall.detectPatterns();
+## 独立的客户端类（backend 未使用）
 
-// 生成复盘洞察
-const insights = await recall.generateReflectionInsights('weekly');
-```
-
-## LLM Provider
-
-Agent 需要一个 LLM Provider 来生成智能响应。提供了以下实现：
-
-### MockLLMProvider（开发/测试用）
-
-返回空响应，让 Agent 走降级逻辑。
-
-### OpenAIProvider
+`PlannerAgent`、`RecallAgent` 是通过 HTTP 调用 backend API 的客户端类，
+backend 自身不 import 它们，可用于脚本或外部集成：
 
 ```javascript
-import { OpenAIProvider } from '@gedo/agent';
+import { PlannerAgent, RecallAgent, OpenAIProvider } from './services/agent/src/index.mjs';
 
-const provider = new OpenAIProvider(
-  process.env.OPENAI_API_KEY,
-  'gpt-4' // 模型名称
-);
+const llm = new OpenAIProvider(process.env.OPENAI_API_KEY); // 默认模型 'gpt-4'
+const planner = new PlannerAgent(userJwt, llm);
+const recall = new RecallAgent(userJwt, llm);
+
+await planner.clarifyGoal('我想半年内月薪涨30%');
+await recall.recallUpcomingDates(7);
 ```
 
-### 自定义 Provider
-
-实现 `chat(messages)` 方法即可：
-
-```javascript
-class CustomProvider {
-  async chat(messages) {
-    // messages: [{ role: 'system'|'user'|'assistant', content: string }]
-    const response = await yourLLMAPI(messages);
-    return { content: response };
-  }
-}
-```
+- 后端地址取 `API_BASE_URL`（默认 `http://localhost:8787`）。
+- `OpenAIProvider` / `MockLLMProvider` 是 `src/index.mjs` 里的示例实现；自定义 provider
+  只需实现 `chat(messages)` 并返回 `{ content }`。
+- `npm start`（`node src/index.mjs`）只会用 `MockLLMProvider` 初始化这两个类并退出，
+  没有常驻进程。
 
 ## 环境变量
 
-- `GEDO_API_TOKEN` - 用户的 API Token
-- `API_BASE_URL` - Backend API 地址（默认 http://localhost:8787）
-- `OPENAI_API_KEY` - OpenAI API Key（使用 OpenAIProvider 时需要）
-
-## 架构原则
-
-1. **统一通过 Backend API**：Agent 不直接访问数据库，所有操作都通过 Backend API 完成
-2. **优雅降级**：当 LLM 调用失败时，返回预设的默认响应
-3. **可插拔 LLM**：通过 Provider 接口抽象 LLM 调用，方便切换不同供应商
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+| 变量 | 用途 |
+|---|---|
+| `ENABLE_SCHEDULER` | `false` 时不启动 node-cron 任务（测试用） |
+| `SCHEDULER_TZ` | 定时任务时区 |
+| `DATABASE_URL` | pg-boss 与 LISTEN/NOTIFY 的连接；未设置则走内存实现 |
+| `ENABLE_PGBOSS_DAILY_PLAN` | `true` 时 daily-plan 交给 pg-boss |
+| `API_BASE_URL`、`GEDO_API_TOKEN` | 仅独立客户端类与 `npm start` 示例使用 |
